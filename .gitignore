@@ -1,0 +1,13 @@
+data/
+reports/
+txt-files/
+*.csv
+*.xlsx
+*.jsonl
+*.npy
+*.pkl
+.cache/
+__pycache__/
+.venv/
+venv/
+.env

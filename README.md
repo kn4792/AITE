@@ -1,14 +1,20 @@
 # AITE and Related Code
 
-This repository contains the code produced by the project "What Firms Post versus What Employees Experience: Within-Occupation AI Automation Exposure in U.S. Public Firms" by Niaz and Zhang (Rochester Institute of Technology).
+This repository contains the code and the occupation- and firm-level scores produced by the project "What Firms Post versus What Employees Experience: Within-Occupation AI Automation Exposure in U.S. Public Firms" by Niaz and Zhang (Rochester Institute of Technology).
 
 The project builds AITE (AI Task Exposure), a measure of how exposed a job is to AI automation, from the text of the jobs firms post rather than from the occupation the job belongs to. It then compares what firms' postings describe with what employees report doing (posting–practice divergence).
 
-The following briefly describes the scripts in the `scripts` folder. The data the scripts run on are not included; see "Data not included" below. A working paper is in progress.
+The following briefly describes the datasets in the `data_appendix` folder and the scripts in the `scripts` folder. The raw data the scripts run on are not included; see "Data not included" below. A working paper is in progress.
 
-If you use any of this code, please include the following citation:
+If you use any of the AITE data or code, please include the following citation:
 
 Niaz K, Zhang H (2026) What firms post versus what employees experience: Within-occupation AI automation exposure in U.S. public firms. Working paper, Rochester Institute of Technology.
+
+Below is a list of data posted on this page. Scores come from 173,154 Glassdoor postings of 486 S&P 500 firms scraped June 10 to September 19, 2026; a posting is scored only if its title matches a SOC code at a similarity of 0.80 or more (94,717 postings). AITE runs from 0 (least exposed) to 1. Each score comes in two versions of the task index: PCA (first principal component of the four taxonomy scores) and equal-weight (`_eq`, the mean of the four scores).
+
+Data Appendix A: AITE Scores by Occupation (`AITE_by_occupation.csv`). Contains AITE for 774 occupations indexed by six-digit SOC code. `AITE_occ` and `AITE_occ_eq` are computed from each occupation's full O*NET activity profile (Importance x Level weights). `AITE_posting_mean` and `AITE_eq_posting_mean` average the scores of the S&P 500 postings matched to the occupation (`n_postings` postings from `n_firms` firms). `AIOE` and `LM_AIOE` are the Felten, Raj, and Seamans (2021) scores for comparison.
+
+Data Appendix B: AITE Scores by Firm (`AITE_by_firm.csv`). Contains AITE for 486 S&P 500 firms indexed by ticker, with name, industry, and GICS sector. `AITE_mean`, `AITE_median`, and `AITE_sd` summarize the firm's scored postings (PCA index); `AITE_eq_mean` uses the equal-weight index; `AITE_mention_mean` weights each activity by how often the posting mentions it rather than by presence. `AITE_occ_mean` and `AITE_occ_eq_mean` use only the occupations the firm posts for (occupation mix, no posting text). `AIOE_mean` and `LM_AIOE_mean` are the firm's mean Felten et al. scores over the same postings. `n_postings`, `n_scored`, `share_scored`, and `n_occupations` give coverage.
 
 Below is a list of code posted on this page:
 
@@ -28,7 +34,7 @@ The `config` folder contains the S&P 500 company list (ticker, name, industry) a
 
 ## Data not included
 
-The following are not posted: the scraped job postings and employee reviews, the hand-retrieved LinkedIn profiles, the LLM-assigned taxonomy scores (PV, DA, TK, AG) for each O*NET work activity, and all AITE and divergence scores. Postings and reviews were collected from public pages whose terms do not permit redistribution, and LinkedIn profiles contain personal information. The data-collection (scraping) scripts are not posted for the same reason.
+The following are not posted: the scraped job postings and employee reviews, the hand-retrieved LinkedIn profiles, the LLM-assigned taxonomy scores (PV, DA, TK, AG) for each O*NET work activity, posting-level AITE scores, and divergence scores. Postings and reviews were collected from public pages whose terms do not permit redistribution, and LinkedIn profiles contain personal information. The data-collection (scraping) scripts are not posted for the same reason.
 
 The public inputs can be obtained directly: O*NET 31.0 from the O*NET Resource Center (https://www.onetcenter.org/database.html), and the AIOE benchmark of Felten, Raj, and Seamans (2021) from https://github.com/AIOE-Data/AIOE.
 

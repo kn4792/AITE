@@ -18,7 +18,7 @@ Script B: `compute_aite_sp500.py`. Constructs AITE. Matches each task phrase to 
 
 Script C: `make_aite_report_sp500.py`. Produces the descriptive and validation figures and tables: coverage, the comparison with the AIOE benchmark, and the hand-check sample of SOC matches.
 
-Script D: `divergence_pilot.py`. Posting–practice divergence pilot. Builds activity profiles from a firm's postings for a role, from employees' LinkedIn experience sections, and from Glassdoor reviews, computes divergence as one minus their cosine similarity, and tests whether matched posting–employee pairs are closer than mismatched pairs with an exact permutation test.
+Script D: `divergence_pilot.py`. Posting–practice divergence pilot. For each role, compares the activity profile of the firm's postings with the profile of its own employees' LinkedIn experience sections (and Glassdoor reviews), after removing requirements and HR language from both. Divergence is one minus their cosine similarity; the script also reports the activities with the largest gaps, the phrases behind them, and how much a role's employees differ among themselves.
 
 Script E: `clean_jobs.py`, `clean_reviews.py`, `combine_jobs.py`, `combine_reviews.py`. Remove duplicate postings and reviews, sort them by date, and combine the per-firm files.
 

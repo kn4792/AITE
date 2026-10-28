@@ -1,26 +1,29 @@
 """
 Posting-practice divergence pilot on hand-retrieved LinkedIn examples.
 
-For each role, three activity profiles are built with the same matcher as
-compute_aite_sp500.py (spaCy task phrases -> all-mpnet-base-v2 -> nearest of the
-41 O*NET work activities, kept if cosine >= 0.30):
+For each role, the firm's postings are compared with its own employees'
+descriptions of the same role. Activity profiles are built with the same
+matcher as compute_aite_sp500.py (spaCy task phrases -> all-mpnet-base-v2 ->
+nearest of the 41 O*NET work activities, kept if cosine >= 0.30):
   P  firm postings for the role (Glassdoor, 2026 snapshot)
   L  employees' LinkedIn experience sections (hand-retrieved, Aug-Oct 2026)
   R  Glassdoor reviews whose self-reported title matches the role (pros + cons)
 A profile is the share of documents that mention each activity.
-Divergence = 1 - cosine(profile_a, profile_b).
+Divergence = 1 - cosine(P, L), computed within each role. Requirements and HR
+phrases (REQ_RE) are dropped from both sides first; the unfiltered divergence
+is kept for comparison.
 
-Validity check: if divergence measures task content, each role's postings should
-sit closer to its own employees' profiles than to other roles' employees
-(diagonal of the posting x LinkedIn matrix), tested with an exact permutation test.
+For each role the script also lists the activities with the largest gaps in
+each direction, with the phrases that produced them, and a split-half spread
+of the employee profiles (how much a role's employees differ among themselves).
 
-Only aggregate profiles are written; no names or profile URLs leave this script.
+Only aggregate profiles and task phrases are written; no names or profile URLs.
 """
 
-import itertools
 import json
 import re
 import sys
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
@@ -40,6 +43,7 @@ OUT = ROOT / "data" / "processed" / "divergence_pilot"
 ACT_THRESH = 0.30
 MAX_POSTINGS = 80
 MAX_REVIEWS = 300
+TOP_GAPS = 3
 SEED = 0
 
 CASES = [
@@ -60,6 +64,12 @@ CASES = [
     dict(key="GOOGL Security Sales Spec.", ticker="GOOGL", post=r"security sales",
          li=LI / "GOOGL" / "security-sales-specialist", rev=r"sales specialist|security sales"),
 ]
+
+# Requirements and HR language that postings carry and employees never write
+# (e.g. "equivalent practical experience" -> Training and Teaching Others).
+REQ_RE = re.compile(r"experience|educat|degree|qualif|hiring|\bhire|candidate|position|\brole\b|location|"
+                    r"work model|work site|\bpay\b|salary|benefit|well-being|passion|equivalent|eligib|"
+                    r"united states|recruit|employment|characteristic|behavioral trait|\blaw\b")
 
 NOISE_LINE = re.compile(r"linkedin\.com|https?://|^\s*·?\s*(1st|2nd|3rd|third)\s*$|^he/him|^she/her|^they/them",
                         re.IGNORECASE)
@@ -110,20 +120,24 @@ class ActivityMatcher:
         self.E_act = ca.embed(self.model, act_text)
         self.nlp = spacy.load("en_core_web_sm", disable=["ner"])
 
-    def mentions(self, docs):
-        """docs -> (n_docs x 41 mention counts, phrases mapped per doc)"""
+    def mentions(self, docs, drop_req=True):
+        """docs -> (n_docs x 41 mention counts, {activity index: Counter of matched phrases})"""
         phrase_lists = [aite_phrases._phrases_from_doc(d) for d in self.nlp.pipe([t.lower()[:20000] for t in docs])]
+        if drop_req:
+            phrase_lists = [[p for p in ps if not REQ_RE.search(p)] for ps in phrase_lists]
+        M = np.zeros((len(docs), len(self.activities)), dtype=np.float32)
+        evidence = {}
         vocab = sorted({p for ps in phrase_lists for p in ps})
         if not vocab:
-            return np.zeros((len(docs), len(self.activities))), np.zeros(len(docs))
+            return M, evidence
         sims = ca.embed(self.model, vocab) @ self.E_act.T
         best = dict(zip(vocab, np.where(sims.max(1) >= ACT_THRESH, sims.argmax(1), -1)))
-        M = np.zeros((len(docs), len(self.activities)), dtype=np.float32)
         for i, ps in enumerate(phrase_lists):
             for p in ps:
                 if best[p] >= 0:
                     M[i, best[p]] += 1
-        return M, M.sum(1)
+                    evidence.setdefault(int(best[p]), Counter())[p] += 1
+        return M, evidence
 
 
 def profile(M):
@@ -147,54 +161,57 @@ def split_half(M, reps=200, min_docs=4):
     return float(np.nanmean(vals))
 
 
+def top_phrases(counter, k=3):
+    return "; ".join(p for p, _ in counter.most_common(k)) if counter else ""
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     matcher = ActivityMatcher()
     acts = matcher.activities
-    P, L, R, rows = [], [], [], []
+    rows, shares, gaps = [], [], []
     for c in CASES:
         post_docs, li_docs, rev_docs = postings(c), linkedin_profiles(c["li"], c.get("li_skip", 0)), reviews(c)
-        Mp, kp = matcher.mentions(post_docs)
-        Ml, kl = matcher.mentions(li_docs)
-        Mr, kr = matcher.mentions(rev_docs)
-        P.append(profile(Mp)); L.append(profile(Ml)); R.append(profile(Mr))
+        Mp, ev_p = matcher.mentions(post_docs)
+        Ml, ev_l = matcher.mentions(li_docs)
+        Mr, _ = matcher.mentions(rev_docs)
+        P, L, R = profile(Mp), profile(Ml), profile(Mr)
+        d_raw = divergence(profile(matcher.mentions(post_docs, drop_req=False)[0]),
+                           profile(matcher.mentions(li_docs, drop_req=False)[0]))
         rows.append({
             "case": c["key"], "n_postings": len(post_docs), "n_linkedin": len(li_docs), "n_reviews": len(rev_docs),
-            "phrases_per_posting": float(kp.mean()), "phrases_per_linkedin": float(kl.mean()),
-            "phrases_per_review": float(kr.mean()) if len(kr) else float("nan"),
-            "D_posting_linkedin": divergence(P[-1], L[-1]), "D_posting_reviews": divergence(P[-1], R[-1]),
-            "noise_postings_split_half": split_half(Mp), "noise_linkedin_split_half": split_half(Ml),
+            "phrases_per_posting": float(Mp.sum(1).mean()), "phrases_per_linkedin": float(Ml.sum(1).mean()),
+            "phrases_per_review": float(Mr.sum(1).mean()) if len(Mr) else float("nan"),
+            "D_posting_linkedin": divergence(P, L), "D_posting_linkedin_unfiltered": d_raw,
+            "D_posting_reviews": divergence(P, R),
+            "linkedin_split_half": split_half(Ml),
         })
-        print(f"{c['key']:<32} postings {len(post_docs):>3}  linkedin {len(li_docs):>2}  reviews {len(rev_docs):>3}  "
-              f"D(P,L) {rows[-1]['D_posting_linkedin']:.3f}  D(P,R) {rows[-1]['D_posting_reviews']:.3f}")
-
-    keys = [c["key"] for c in CASES]
-    D = np.array([[divergence(p, l) for l in L] for p in P])
-    pd.DataFrame(D, index=keys, columns=keys).to_csv(OUT / "matrix_posting_x_linkedin.csv")
-    diag = np.diag(D)
-    off = D[~np.eye(len(D), dtype=bool)]
-    obs = diag.mean()
-    perms = [np.mean([D[i, j] for i, j in enumerate(p)]) for p in itertools.permutations(range(len(D)))]
-    p_value = float(np.mean(np.array(perms) <= obs + 1e-12))
-    row_rank = [int((D[i] < D[i, i]).sum()) + 1 for i in range(len(D))]
+        for a, pa, la, ra in zip(acts, P, L, R):
+            shares.append({"case": c["key"], "activity": a, "posting_share": float(pa), "linkedin_share": float(la),
+                           "review_share": float(ra), "posting_minus_linkedin": float(pa - la)})
+        diff = P - L
+        for side, order in (("employees_more", np.argsort(diff)), ("posting_more", np.argsort(-diff))):
+            for rank, a in enumerate(order[:TOP_GAPS], 1):
+                if diff[a] == 0:
+                    break
+                gaps.append({"case": c["key"], "side": side, "rank": rank, "activity": acts[a],
+                             "posting_share": float(P[a]), "linkedin_share": float(L[a]),
+                             "posting_phrases": top_phrases(ev_p.get(int(a))),
+                             "linkedin_phrases": top_phrases(ev_l.get(int(a)))})
+        print(f"{c['key']:<32} postings {len(post_docs):>3}  linkedin {len(li_docs):>2}  "
+              f"D(P,L) {rows[-1]['D_posting_linkedin']:.3f} (unfiltered {d_raw:.3f})  "
+              f"employee spread {rows[-1]['linkedin_split_half']:.3f}")
 
     cases = pd.DataFrame(rows)
-    cases["diag_rank_in_row"] = row_rank
     cases.to_csv(OUT / "cases.csv", index=False)
-
-    gaps = []
-    for k, p, l, r in zip(keys, P, L, R):
-        for a, pa, la, ra in zip(acts, p, l, r):
-            gaps.append({"case": k, "activity": a, "posting_share": float(pa), "linkedin_share": float(la),
-                         "review_share": float(ra), "posting_minus_linkedin": float(pa - la)})
-    pd.DataFrame(gaps).to_csv(OUT / "activity_shares.csv", index=False)
-
+    pd.DataFrame(shares).to_csv(OUT / "activity_shares.csv", index=False)
+    pd.DataFrame(gaps).to_csv(OUT / "top_gaps.csv", index=False)
     summary = {
         "n_cases": len(CASES), "n_linkedin_profiles": int(cases["n_linkedin"].sum()),
         "n_postings": int(cases["n_postings"].sum()), "n_reviews": int(cases["n_reviews"].sum()),
-        "mean_D_matched": float(obs), "mean_D_mismatched": float(off.mean()),
-        "exact_permutation_p": p_value, "n_permutations": len(perms),
-        "rows_where_matched_is_closest": int(sum(r == 1 for r in row_rank)),
+        "mean_D_posting_linkedin": float(cases["D_posting_linkedin"].mean()),
+        "range_D_posting_linkedin": [float(cases["D_posting_linkedin"].min()), float(cases["D_posting_linkedin"].max())],
+        "mean_D_posting_linkedin_unfiltered": float(cases["D_posting_linkedin_unfiltered"].mean()),
         "mean_phrases_per_doc": {"posting": float(cases["phrases_per_posting"].mean()),
                                  "linkedin": float(cases["phrases_per_linkedin"].mean()),
                                  "review": float(cases["phrases_per_review"].mean())},

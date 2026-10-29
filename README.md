@@ -1,6 +1,6 @@
 # AITE and Related Code
 
-This repository contains the code and the occupation- and firm-level scores produced by the project "What Firms Post versus What Employees Experience: Within-Occupation AI Automation Exposure in U.S. Public Firms" by Niaz and Zhang (Rochester Institute of Technology).
+This repository contains the code and the occupation- and firm-level scores produced by the project "What Firms Post versus What Employees Experience: Within-Occupation AI Automation Exposure in U.S. Public Firms" by Niaz and Dey (Rochester Institute of Technology).
 
 The project builds AITE (AI Task Exposure), a measure of how exposed a job is to AI automation, from the text of the jobs firms post rather than from the occupation the job belongs to. It then compares what firms' postings describe with what employees report doing (posting–practice divergence).
 
@@ -8,7 +8,7 @@ The following briefly describes the datasets in the `data_appendix` folder and t
 
 If you use any of the AITE data or code, please include the following citation:
 
-Niaz K, Zhang H (2026) What firms post versus what employees experience: Within-occupation AI automation exposure in U.S. public firms. Working paper, Rochester Institute of Technology.
+Niaz K, Dey D (2026) What firms post versus what employees experience: Within-occupation AI automation exposure in U.S. public firms. Working paper, Rochester Institute of Technology.
 
 Below is a list of data posted on this page. Scores come from 173,154 Glassdoor postings of 486 S&P 500 firms scraped June 10 to September 19, 2026; a posting is scored only if its title matches a SOC code at a similarity of 0.80 or more (94,717 postings). AITE runs from 0 (least exposed) to 1. Each score comes in two versions of the task index: PCA (first principal component of the four taxonomy scores) and equal-weight (`_eq`, the mean of the four scores).
 

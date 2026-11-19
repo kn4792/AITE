@@ -4,6 +4,8 @@ scipy
 scikit-learn
 openpyxl
 matplotlib
+statsmodels
+patsy
 spacy>=3.6
 sentence-transformers>=5.1
 # legacy/ also needs: umap-learn, hdbscan

@@ -28,6 +28,14 @@ Script D: `divergence_pilot.py`. Posting–practice divergence pilot. For each r
 
 Script E: `clean_jobs.py`, `clean_reviews.py`, `combine_jobs.py`, `combine_reviews.py`. Remove duplicate postings and reviews, sort them by date, and combine the per-firm files.
 
+Script F: `build_sp500_fundamentals.py`. Builds a FY2014–2025 firm-year fundamentals panel for the S&P 500 firms, using the variable definitions of the REIT study: operating expense ratio (OER), ROA (OIBDP / assets), Tobin's Q, SG&A / revenue, leverage, age, log assets, and asset growth. By default it uses public data: 10-K facts from SEC EDGAR XBRL, month-end prices from Yahoo Finance, and CIK, GICS sector, and founding year from Wikipedia. With `--source compustat` it reads a WRDS Compustat export instead, and it writes the ticker list to upload to WRDS.
+
+Script G: `build_sp500_aite_panel.py`. Merges firm-level AITE with the fundamentals panel. It keeps firms with at least 10 scored postings and one share class per company. It drops CEG, whose postings were scraped from Constellation Brands' pages. It standardizes the exposures across non-financial firms and winsorizes outcomes at the 1st and 99th percentiles. Post = 1 from fiscal year 2023 (ChatGPT launched on November 30, 2022).
+
+Script H: `sp500_aite_regressions.py`. Difference-in-differences regressions of OER, ROA, Tobin's Q, and SG&A / revenue on AITE and AITE x Post. Fixed effects are sector, sub-industry, or firm, plus year, and standard errors are clustered by firm. The script also runs an event study, a placebo test (Post = FY2019), and a comparison with LM-AIOE and occupation-mix AITE. It writes an HTML report and LaTeX tables.
+
+Script I: `reit_aite_regressions.py`. Compares AITE with the review-based Combined Potential Index (CPI) of the REIT study, using the same REITs, quarters or years, controls, and fixed effects. Only about 20 REITs have both measures, so p-values also come from a wild cluster bootstrap (Webb weights, 999 draws).
+
 The `legacy` folder contains the superseded REIT-pilot pipeline (`match_jobs_aitd.py`, `semantic_matching.py`). It is kept to document how the method changed: the pilot clustered phrases with UMAP and HDBSCAN and matched titles to SOC codes on title similarity alone.
 
 The `config` folder contains the S&P 500 company list (ticker, name, industry) and the map from industry to the 11 GICS sectors.
@@ -38,6 +46,8 @@ The following are not posted: the scraped job postings and employee reviews, the
 
 The public inputs can be obtained directly: O*NET 31.0 from the O*NET Resource Center (https://www.onetcenter.org/database.html), and the AIOE benchmark of Felten, Raj, and Seamans (2021) from https://github.com/AIOE-Data/AIOE.
 
-The scripts expect the layout `data/raw/jobs/company/<TICKER>_jobs.csv`, `data/raw/reviews/company/<TICKER>_reviews.csv`, `data/raw/onet_db_31_0/`, and `data/processed/onet_work_activities_scores.csv`, relative to the repository root. Install the requirements with `pip install -r requirements.txt` and `python -m spacy download en_core_web_sm`.
+The regression scripts (F to I) also use data that are not posted. Compustat is licensed through WRDS. The SEC, Yahoo Finance, and Wikipedia downloads are cached under `data/raw/` and are not posted. The REIT panels and CPI come from the REIT study.
+
+The scripts expect the layout `data/raw/jobs/company/<TICKER>_jobs.csv`, `data/raw/reviews/company/<TICKER>_reviews.csv`, `data/raw/onet_db_31_0/`, and `data/processed/onet_work_activities_scores.csv`, relative to the repository root. The regression scripts read `data/processed/sp500_aite/firm_level_aite.csv` (written by Script B). They write to `data/processed/sp500_panel/`, `data/processed/reit_panel/`, and `reports/`. Script I also expects the REIT study's panels at `Capstone/reit-sentiment-analysis/data/processed/` (`firm_quarter_activity.csv` and `firm_year_panel.csv`). Install the requirements with `pip install -r requirements.txt` and `python -m spacy download en_core_web_sm`.
 
 For questions and comments regarding the code, please feel free to reach out at kn4792@g.rit.edu.

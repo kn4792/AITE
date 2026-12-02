@@ -8,4 +8,5 @@ statsmodels
 patsy
 spacy>=3.6
 sentence-transformers>=5.1
+flair>=0.15  # Scripts K and L only
 # legacy/ also needs: umap-learn, hdbscan
